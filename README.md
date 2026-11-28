@@ -75,21 +75,3 @@ dijkstra-visualizer/
 ├── package.json
 └── README.md
 ```
-
-## Deploy on GitHub Pages
-
-1. Push the repository to GitHub.
-2. Open **Settings → Pages**.
-3. Under **Build and deployment**, choose **Deploy from a branch**, select `main` and `/ (root)`, then save.
-4. After a minute, your site is live at `https://ahmohler.github.io/dijkstra-visualizer/`.
-
-## Limitations
-
-- Lines are undirected.
-- The visualizer shows Dijkstra only. A* and Bellman-Ford are in the engine and benchmark, not in the animation.
-- There is no graph import or export.
-- The graph is not saved between page reloads.
-
-## License
-
-Add a license file before sharing widely. MIT is a common choice.
