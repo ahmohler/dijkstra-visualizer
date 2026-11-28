@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dijkstra Visualizer</title>
+<meta name="description" content="Draw a weighted graph and watch Dijkstra’s algorithm find the shortest path, step by step.">
+<style>
+:root{color-scheme:dark;--bg:#080B12;--bg2:#0D1220;--card:#111827;--blue:#38BDF8;--blue2:#3B82F6;--tx:#F8FAFC;--mu:#94A3B8;--bd:#263244;--ok:#22C55E;--wa:#F59E0B;--er:#EF4444;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;background-image:radial-gradient(800px 420px at 85% -10%,rgba(59,130,246,.2),transparent)}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.wrap{max-width:1180px;margin:auto;padding:20px}
+h1{font-size:clamp(24px,4vw,34px);margin:0;letter-spacing:-.01em}
+h2{font-size:13px;margin:0 0 8px;color:var(--mu);font-weight:600}
+.mu{color:var(--mu)}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:flex-end;margin-bottom:16px}
+.btn{border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:10px 14px;border-radius:12px;font:inherit;font-size:14px;cursor:pointer;min-height:44px;transition:.15s}
+.btn:hover{border-color:var(--blue)}
+.btn.on{border-color:var(--blue);background:rgba(56,189,248,.16);color:var(--blue)}
+.btn.p{background:linear-gradient(135deg,var(--blue2),var(--blue));color:#04101c;border:0;font-weight:700;padding:10px 22px}
+.btn.d:hover{border-color:var(--er);color:var(--er)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.lbl{font-size:13px;color:var(--mu);margin-right:2px}
+.app{display:grid;grid-template-columns:1fr 340px;gap:16px}
+@media(max-width:900px){.app{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:14px}
+svg{width:100%;height:auto;aspect-ratio:700/430;background:var(--bg2);border:1px solid var(--bd);border-radius:16px;display:block;touch-action:none}
+.hint{font-size:14px;min-height:22px;margin:10px 2px;color:var(--blue)}
+.hint.err{color:var(--wa)}
+.pb{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+select,input{background:var(--bg2);color:var(--tx);border:1px solid var(--bd);border-radius:10px;padding:8px 10px;font:inherit;font-size:14px;min-height:44px}
+input{width:76px}
+.expl{padding:12px;border-left:3px solid var(--blue);background:rgba(56,189,248,.07);border-radius:8px;font-size:14px;min-height:64px}
+.res{margin:12px 0;padding:12px;border-radius:12px;font-size:15px;border:1px solid var(--bd)}
+.res.ok{border-color:var(--ok);background:rgba(34,197,94,.1)}
+.res.no{border-color:var(--er);background:rgba(239,68,68,.1)}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:6px 8px;text-align:left;border-bottom:1px solid var(--bd)}
+th{color:var(--mu);font-weight:600}
+.side>*+*{margin-top:14px}
+details{margin-top:16px;font-size:14px;color:var(--mu)}
+summary{cursor:pointer;color:var(--tx)}
+.leg{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--mu);margin-top:10px}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+text{font:600 14px Inter,system-ui,sans-serif;pointer-events:none}
+.n{cursor:pointer}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="top"><div><h1>Dijkstra Visualizer</h1><div class="mu">Draw a graph, pick two nodes, and watch the shortest path appear.</div></div>
+<div class="bar" style="margin:0"><span class="lbl">Examples</span><button class="btn" data-ex="simple">Simple</button><button class="btn" data-ex="complex">Complex</button><button class="btn" data-ex="multi">Many paths</button><button class="btn" data-ex="disc">Disconnected</button><button class="btn" id="rnd">Random</button></div></div>
+
+<div class="bar" role="toolbar" aria-label="Tools"><span class="lbl">1. Build</span>
+<button class="btn on" data-t="add">Add node</button><button class="btn" data-t="con">Connect</button><button class="btn" data-t="mov">Move</button>
+<label class="lbl" for="w">Weight</label><input id="w" type="number" min="0" value="1" aria-label="Edge weight">
+<button class="btn d" id="del">Delete selected</button><button class="btn d" id="clr">Clear all</button></div>
+<div class="bar"><span class="lbl">2. Choose</span><button class="btn" data-t="se">Pick start and end</button></div>
+
+<div class="app">
+<div>
+<svg id="cv" viewBox="0 0 700 430" role="img" aria-label="Graph canvas"></svg>
+<div class="hint" id="hint" role="status"></div>
+<div class="bar" style="margin-bottom:0"><span class="lbl">3. Run</span>
+<button class="btn p" id="run">Run</button><button class="btn" id="back" aria-label="Previous step">◀ Back</button><button class="btn" id="fwd" aria-label="Next step">Next ▶</button><button class="btn" id="skip">Show answer</button><button class="btn" id="rst">Reset</button>
+<select id="sp" aria-label="Speed"><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="2">2x</option><option value="4">4x</option></select><span class="mu" id="cnt" style="font-size:13px"></span></div>
+<div class="leg"><span><i style="background:#3B82F6"></i>Start</span><span><i style="background:#F59E0B"></i>End</span><span><i style="background:#A78BFA"></i>Checking now</span><span><i style="background:#38BDF8"></i>Done</span><span><i style="background:#22C55E"></i>Shortest path</span></div>
+<details><summary>How to use</summary><ol><li>Click an example, or click empty space with “Add node” to draw your own.</li><li>Choose “Connect”, then click two nodes. Set the weight first. Click a line to select it and change its weight.</li><li>Choose “Pick start and end”, then click a start node and an end node.</li><li>Press Run. Use Back and Next to go one step at a time.</li></ol>
+<p>Weights must be zero or higher. Lines work in both directions. Complexity: O((V + E) log V) time and O(V + E) space, where V is nodes and E is lines.</p></details>
+</div>
+<div class="side">
+<div id="res"></div>
+<div class="card"><h2>What’s happening</h2><div class="expl" id="ex" aria-live="polite"></div></div>
+<div class="card"><h2>Distances from start</h2><div class="tw"><table><thead><tr><th>Node</th><th>Distance</th><th>Previous</th><th>Status</th></tr></thead><tbody id="tb"></tbody></table></div></div>
+</div></div></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const PRE={
+simple:{s:'A',t:'E',n:[['A',80,215],['B',250,90],['C',250,340],['D',450,215],['E',620,215]],e:[['A','B',4],['A','C',2],['C','B',1],['B','D',5],['C','D',8],['D','E',3]]},
+complex:{s:'A',t:'H',n:[['A',60,215],['B',180,70],['C',180,360],['D',320,150],['E',320,300],['F',470,70],['G',470,360],['H',640,215]],e:[['A','B',7],['A','C',9],['B','D',10],['B','F',15],['C','E',2],['D','E',11],['D','F',2],['E','G',9],['F','H',6],['G','H',3],['C','D',6]]},
+disc:{s:'A',t:'E',n:[['A',90,120],['B',230,230],['C',100,330],['D',470,110],['E',600,310]],e:[['A','B',3],['B','C',2],['A','C',6],['D','E',4]]},
+multi:{s:'S',t:'T',n:[['S',70,215],['A',230,80],['B',230,215],['C',230,350],['D',460,110],['E',460,320],['T',630,215]],e:[['A','B',1],['S','A',2],['S','B',5],['S','C',4],['A','D',6],['B','D',2],['B','E',3],['C','E',2],['D','T',3],['E','T',3]]}};
+const HINT={add:'Click empty space to add a node.',con:'Click one node, then another, to connect them.',mov:'Drag a node to move it. Click a node or line to select it.',se:'Click a node to set the start, then another to set the end.'};
+let nodes=[],edges=[],src=null,dst=null,tool='add',sel=null,pend=null,seNext='s',steps=[],idx=0,timer=null,speed=1,res=null;
+function say(t,err){const h=$('hint');h.textContent=t;h.className='hint'+(err?' err':'')}
+function load(k){const p=PRE[k];nodes=p.n.map(([id,x,y])=>({id,x,y}));edges=p.e.map(([a,b,w])=>({a,b,w}));src=p.s;dst=p.t;sel=pend=null;setTool('se');say('Example loaded. Press Run to watch it.');recompute()}
+// ---- Dijkstra: adjacency list + binary min-heap, records every step ----
+class Heap{constructor(){this.h=[]}get n(){return this.h.length}
+push(i,p){const h=this.h;h.push([i,p]);let k=h.length-1;while(k>0){const q=(k-1)>>1;if(h[q][1]<=h[k][1])break;[h[q],h[k]]=[h[k],h[q]];k=q}}
+pop(){const h=this.h,t=h[0],l=h.pop();if(h.length){h[0]=l;let i=0;for(;;){const a=2*i+1,b=a+1;let m=i;if(a<h.length&&h[a][1]<h[m][1])m=a;if(b<h.length&&h[b][1]<h[m][1])m=b;if(m===i)break;[h[m],h[i]]=[h[i],h[m]];i=m}}return t}}
+function dijkstra(ns,es,s,t){
+ if(!ns.length)throw Error('Add some nodes to begin.');
+ if(!s||!t)throw Error('Pick a start and an end node.');
+ if(es.some(e=>e.w<0))throw Error('Negative weights are not supported by Dijkstra.');
+ const adj={};ns.forEach(n=>adj[n.id]=[]);es.forEach(e=>{adj[e.a].push([e.b,e.w]);adj[e.b].push([e.a,e.w])});
+ const d={},pv={},vis=[],done=new Set(),st=[];ns.forEach(n=>{d[n.id]=Infinity;pv[n.id]=null});d[s]=0;
+ const snap=(kind,cur,edge,message)=>st.push({kind,cur,edge,message,d:{...d},pv:{...pv},vis:[...vis]});
+ snap('init',null,null,`Every distance starts at infinity, except the start node ${s}, which is 0.`);
+ const q=new Heap();q.push(s,0);let reached=false;
+ while(q.n){const [u,p]=q.pop();if(done.has(u)||p>d[u])continue;done.add(u);vis.push(u);
+  snap('select',u,null,`Pick the unfinished node with the smallest distance: ${u} (${d[u]}). Its distance is now final.`);
+  if(u===t){reached=true;snap('done',u,null,`Reached ${t}. Follow the “previous” nodes back to build the shortest path.`);break}
+  for(const [v,w] of adj[u]){if(done.has(v))continue;const c=d[u]+w;
+   snap('relax',u,[u,v],`Check the line ${u}–${v}: ${d[u]} + ${w} = ${c}. Best known for ${v} is ${d[v]===Infinity?'infinity':d[v]}.`);
+   if(c<d[v]){d[v]=c;pv[v]=u;q.push(v,c);snap('update',u,[u,v],`Shorter route found. Distance of ${v} is now ${c}, reached through ${u}.`)}}}
+ let path=[];if(reached){for(let a=t;a!==null;a=pv[a])path.unshift(a)}else snap('unreachable',null,null,`No route exists from ${s} to ${t}. They are not connected.`);
+ return{steps:st,path,dist:reached?d[t]:Infinity}}
+function recompute(){stop();idx=0;res=null;steps=[];
+ try{if(nodes.length&&src&&dst)res=dijkstra(nodes,edges,src,dst);steps=res?res.steps:[]}catch(e){say(e.message,true)}draw()}
+// ---- drawing ----
+const C={def:'#334155',start:'#3B82F6',dst:'#F59E0B',cur:'#A78BFA',vis:'#38BDF8',path:'#22C55E'};
+function draw(){
+ const s=steps[idx],fin=s&&(s.kind==='done'),vis=new Set(s?s.vis:[]),P=new Set(fin?res.path:[]),pe=new Set();
+ if(fin)for(let i=0;i<res.path.length-1;i++){pe.add(res.path[i]+'|'+res.path[i+1]);pe.add(res.path[i+1]+'|'+res.path[i])}
+ const N=id=>nodes.find(n=>n.id===id);let h='';
+ edges.forEach((e,i)=>{const a=N(e.a),b=N(e.b),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+  const ev=s&&s.edge&&((s.edge[0]===e.a&&s.edge[1]===e.b)||(s.edge[0]===e.b&&s.edge[1]===e.a)),ip=pe.has(e.a+'|'+e.b),is=sel&&sel.t==='e'&&sel.i===i;
+  const c=ip?C.path:ev?C.cur:is?'#F8FAFC':'#475569';
+  h+=`<g data-e="${i}" style="cursor:pointer"><line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="transparent" stroke-width="22"/><line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${c}" stroke-width="${ev||ip||is?4:2}"${ev?' style="filter:drop-shadow(0 0 6px #A78BFA)"':''}/><rect x="${mx-14}" y="${my-12}" width="28" height="24" rx="8" fill="#0D1220" stroke="${is?'#F8FAFC':'#263244'}"/><text x="${mx}" y="${my+5}" text-anchor="middle" fill="#F8FAFC">${e.w}</text></g>`});
+ nodes.forEach(n=>{let c=C.def;if(vis.has(n.id))c=C.vis;if(P.has(n.id))c=C.path;if(n.id===src)c=C.start;if(n.id===dst)c=C.dst;if(s&&s.cur===n.id&&!fin)c=C.cur;
+  const ring=(sel&&sel.t==='n'&&sel.i===n.id)||pend===n.id,dk=[C.vis,C.path,C.dst,C.cur].includes(c);
+  h+=`<g class="n" data-n="${n.id}"><circle cx="${n.x}" cy="${n.y}" r="23" fill="${c}" stroke="${ring?'#F8FAFC':'#0D1220'}" stroke-width="${ring?3:2}"/><text x="${n.x}" y="${n.y+5}" text-anchor="middle" fill="${dk?'#04101c':'#F8FAFC'}">${n.id}</text>${s?`<text x="${n.x}" y="${n.y-31}" text-anchor="middle" fill="#94A3B8" style="font-size:12px">${s.d[n.id]===Infinity?'∞':s.d[n.id]}</text>`:''}</g>`});
+ if(!nodes.length)h='<text x="350" y="215" text-anchor="middle" fill="#94A3B8">Click here to add your first node, or load an example.</text>';
+ $('cv').innerHTML=h;
+ $('ex').textContent=s?s.message:(!src||!dst?'Pick a start and an end node, then press Run.':'Press Run to begin.');
+ $('cnt').textContent=steps.length?`Step ${idx+1} of ${steps.length}`:'';
+ $('run').textContent=timer?'Pause':'Run';
+ const st=s||{d:{},pv:{},vis:[]};
+ $('tb').innerHTML=nodes.map(n=>{const k=s&&s.cur===n.id&&!fin?'Checking':st.vis.includes(n.id)?'Done':'Waiting',dv=st.d[n.id];return`<tr><td>${n.id}</td><td>${dv===undefined||dv===Infinity?'∞':dv}</td><td>${st.pv[n.id]??'–'}</td><td>${k}</td></tr>`}).join('');
+ const r=$('res');
+ if(s&&s.kind==='done')r.innerHTML=`<div class="res ok"><b>Shortest path: ${res.path.join(' → ')}</b><br>Total cost ${res.dist}. Nodes finished: ${s.vis.length}.</div>`;
+ else if(s&&s.kind==='unreachable')r.innerHTML=`<div class="res no"><b>No path.</b> ${dst} can’t be reached from ${src}.</div>`;
+ else r.innerHTML=`<div class="res"><span class="mu">Start:</span> <b>${src||'–'}</b> &nbsp; <span class="mu">End:</span> <b>${dst||'–'}</b></div>`}
+// ---- playback ----
+function stop(){clearInterval(timer);timer=null}
+function run(){if(!steps.length){say(!src||!dst?'Choose a start and an end node first.':'Add nodes and lines first.',true);return}
+ if(timer){stop();draw();return}if(idx>=steps.length-1)idx=0;
+ timer=setInterval(()=>{if(idx>=steps.length-1)stop();else idx++;draw()},900/speed);draw()}
+$('run').onclick=run;
+$('fwd').onclick=()=>{stop();idx=Math.min(idx+1,steps.length-1);draw()};
+$('back').onclick=()=>{stop();idx=Math.max(idx-1,0);draw()};
+$('skip').onclick=()=>{stop();idx=Math.max(steps.length-1,0);draw()};
+$('rst').onclick=()=>{stop();idx=0;draw()};
+$('sp').onchange=e=>{speed=+e.target.value;if(timer){stop();run()}};
+// ---- editing ----
+function setTool(t){tool=t;pend=null;document.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===t));if(t==='se')seNext='s';say(HINT[t]);draw()}
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>setTool(b.dataset.t));
+document.querySelectorAll('[data-ex]').forEach(b=>b.onclick=()=>load(b.dataset.ex));
+const pt=ev=>{const sv=$('cv'),p=sv.createSVGPoint();p.x=ev.clientX;p.y=ev.clientY;const q=p.matrixTransform(sv.getScreenCTM().inverse());return{x:Math.max(26,Math.min(674,q.x)),y:Math.max(40,Math.min(404,q.y))}};
+const wErr=w=>!Number.isFinite(w)?'Enter a number for the weight.':w<0?'Negative weights are not allowed. Dijkstra needs zero or higher.':null;
+$('w').oninput=()=>{if(sel&&sel.t==='e'){const w=parseFloat($('w').value),er=wErr(w);if(er){say(er,true);return}edges[sel.i].w=w;say('Weight updated.');recompute()}};
+$('cv').addEventListener('pointerdown',ev=>{
+ const ng=ev.target.closest('[data-n]'),eg=ev.target.closest('[data-e]');
+ if(ng){const id=ng.dataset.n;
+  if(tool==='con'){if(!pend){pend=id;say(`Now click the node to connect ${id} to.`);draw();return}
+   if(pend===id){say('A node can’t connect to itself.',true);pend=null;draw();return}
+   const w=parseFloat($('w').value),er=wErr(w);if(er){say(er,true);pend=null;draw();return}
+   if(edges.some(e=>(e.a===pend&&e.b===id)||(e.a===id&&e.b===pend))){say('Those two nodes are already connected.',true);pend=null;draw();return}
+   edges.push({a:pend,b:id,w});say(`Connected ${pend} and ${id} with weight ${w}.`);pend=null;recompute();return}
+  if(tool==='se'){if(seNext==='s'){src=id;seNext='e';say(`Start is ${id}. Now click the end node.`)}else{if(id===src){say('Pick a different node for the end.',true);return}dst=id;seNext='s';say(`End is ${id}. Press Run.`)}recompute();return}
+  sel={t:'n',i:id};say(`Selected node ${id}.`);draw();
+  if(tool==='mov'){const mv=e=>{const n=nodes.find(n=>n.id===id),p=pt(e);n.x=p.x;n.y=p.y;draw()},up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up)};addEventListener('pointermove',mv);addEventListener('pointerup',up)}
+  return}
+ if(eg){sel={t:'e',i:+eg.dataset.e};$('w').value=edges[sel.i].w;say('Line selected. Change the weight box to edit it, or press Delete.');draw();return}
+ if(tool==='add'){const used=new Set(nodes.map(n=>n.id));let k=0,id;do{id=k<26?String.fromCharCode(65+k):'N'+k;k++}while(used.has(id));const p=pt(ev);nodes.push({id,x:p.x,y:p.y});say(`Added node ${id}.`);recompute();return}
+ sel=null;draw()});
+function del(){if(!sel){say('Select a node or a line first.',true);return}
+ if(sel.t==='e')edges.splice(sel.i,1);else{nodes=nodes.filter(n=>n.id!==sel.i);edges=edges.filter(e=>e.a!==sel.i&&e.b!==sel.i);if(src===sel.i)src=null;if(dst===sel.i)dst=null}
+ sel=null;say('Deleted.');recompute()}
+$('del').onclick=del;
+addEventListener('keydown',e=>{if((e.key==='Delete'||e.key==='Backspace')&&document.activeElement.tagName!=='INPUT'){e.preventDefault();del()}});
+$('clr').onclick=()=>{nodes=[];edges=[];src=dst=sel=pend=null;setTool('add');say('Cleared. Click the canvas to add nodes.');recompute()};
+$('rnd').onclick=()=>{const c=6+Math.floor(Math.random()*3);nodes=[];edges=[];
+ for(let i=0;i<c;i++)nodes.push({id:String.fromCharCode(65+i),x:70+(i%4)*180+Math.random()*40,y:90+Math.floor(i/4)*220+Math.random()*60});
+ for(let i=1;i<c;i++)edges.push({a:nodes[Math.floor(Math.random()*i)].id,b:nodes[i].id,w:1+Math.floor(Math.random()*9)});
+ for(let k=0;k<3;k++){const a=nodes[Math.floor(Math.random()*c)].id,b=nodes[Math.floor(Math.random()*c)].id;if(a!==b&&!edges.some(e=>(e.a===a&&e.b===b)||(e.a===b&&e.b===a)))edges.push({a,b,w:1+Math.floor(Math.random()*9)})}
+ src=nodes[0].id;dst=nodes[c-1].id;sel=pend=null;setTool('se');say('Random graph ready. Press Run.');recompute()};
+load('simple');
+</script>
+</body>
+</html>
